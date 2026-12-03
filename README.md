@@ -2,6 +2,8 @@
 
 A complete, zero-build, zero-asset 3D train-defense game in Three.js r187. You run the roofs of an armoured steam-electric locomotive at 140–220 km/h across a storm-swept viaduct, man three turrets, cut sabotaged carriages loose, and take the train to the terminus.
 
+**Play it: <https://diorwachira.github.io/iron-vein/>** (desktop, keyboard and mouse)
+
 ![Title](docs/screens/title.jpg)
 
 | | |
