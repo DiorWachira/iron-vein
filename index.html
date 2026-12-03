@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>IRON-VEIN: Gothic Express</title>
+  <meta name="description" content="Defend an armoured steam-electric locomotive at 140 km/h across a storm-swept viaduct. A zero-build, zero-asset 3D action game.">
+  <meta name="theme-color" content="#0d1720">
+  <meta name="color-scheme" content="dark">
+  <!-- The import map must precede every module request, preloads included. -->
+  <script type="importmap">{ "imports": { "three": "https://esm.sh/three@0.187.0" } }</script>
+  <link rel="preconnect" href="https://esm.sh" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230d1720' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23ff7a2f' stroke='%23d2a14b' stroke-width='2' d='M8 29V15Q9 8 16 3q7 5 8 12v14z'/%3E%3Cpath stroke='%230d1720' stroke-width='1.6' d='M16 4v25M8 16l16 10M24 16L8 26'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-state="loading">
+  <canvas id="scene" tabindex="0" aria-label="The Iron-Vein and the viaduct"></canvas>
+
+  <!-- ============ Loading and fault ============ -->
+  <section id="loading" class="screen warmup" aria-live="polite">
+    <svg class="warmup__window" viewBox="0 0 120 190" aria-hidden="true"><path class="warmup__glass" d="M10 185V92Q14 40 60 6q46 34 50 86v93z"/><path class="warmup__lead" d="M60 6v179M10 92l50 46 50-46M10 138l50 46 50-46M22 56l38 36 38-36"/></svg>
+    <p id="loading-line">Lighting the firebox…</p>
+  </section>
+  <section id="fault" class="screen warmup" role="alert" hidden>
+    <h1 class="display" data-textura="fire's out"></h1>
+    <p id="fault-msg">The game could not start.</p>
+    <button class="plate" type="button" id="fault-retry"><span>Try again</span></button>
+  </section>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" hidden>
+    <div class="wind" aria-hidden="true"></div>
+    <div class="hurt" aria-hidden="true"></div>
+
+    <section class="plaque" id="hud-wave" aria-label="Wave and distance">
+      <p class="plaque__name"><span id="wave-name"></span></p>
+      <p class="plaque__row"><span id="wave-count">Wave 1 of 8</span><span id="wave-left"></span></p>
+      <p class="plaque__odo"><b id="odo">0.0</b> km <span id="score">0</span></p>
+    </section>
+
+    <section class="clerestory" id="hud-train" aria-label="Train integrity">
+      <svg id="schematic" viewBox="0 0 440 118" aria-hidden="true"></svg>
+      <p class="sr" id="train-read" aria-live="polite"></p>
+      <div class="boss" id="boss" hidden><span id="boss-name"></span><div class="boss__cells" id="boss-cells"></div></div>
+    </section>
+
+    <section class="gauge" id="hud-gauge" aria-label="Boiler">
+      <svg id="gauge" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <div class="gauge__read"><b id="speed">120</b><span>km/h</span></div>
+      <div class="levers">
+        <p class="lever" id="lever-od"><kbd>R</kbd><span>Overdrive</span></p>
+        <p class="lever" id="lever-br"><kbd>B</kbd><span>Brake</span></p>
+      </div>
+    </section>
+
+    <section class="station" id="hud-station" aria-label="Your station">
+      <p class="station__name" id="station-name">Roof-runner</p>
+      <p class="station__hint" id="station-hint"></p>
+      <div class="meter" id="m-a"><span class="meter__label" id="m-a-label">Vitality</span><i><u id="m-a-fill"></u></i></div>
+      <div class="meter" id="m-b"><span class="meter__label" id="m-b-label">Shield</span><i><u id="m-b-fill"></u></i></div>
+      <div class="meter" id="m-c"><span class="meter__label" id="m-c-label">Arc bank</span><i><u id="m-c-fill"></u></i></div>
+    </section>
+
+    <div class="reticle" id="reticle" data-kind="foot" aria-hidden="true">
+      <svg viewBox="-100 -100 200 200">
+        <g class="r-foot"><circle r="1.6"/><path d="M-9 0h-6M9 0h6M0 9v6"/></g>
+        <g class="r-flak"><path d="M-46 -20A50 50 0 0 0 -46 20M46 -20A50 50 0 0 1 46 20"/><path d="M-26 0h-8M26 0h8M0 26v8M0 -26v-8"/><circle r="2"/><path class="tick" d="M0 44v4M0 56v4M0 68v4"/></g>
+        <g class="r-railgun"><path d="M-22 60V-8Q-20 -40 0 -62Q20 -40 22 -8V60"/><path d="M0 -62v34M0 14v46"/><circle r="1.8"/><circle class="charge" r="80" pathLength="100"/></g>
+        <g class="r-tesla"><circle r="38" class="dash"/><circle r="2"/><path d="M-54 0h10M54 0h-10M0 -54v10M0 54v-10"/></g>
+      </svg>
+    </div>
+    <div class="hitmark" id="hitmark" aria-hidden="true"></div>
+    <div id="threats" aria-hidden="true"></div>
+
+    <div class="prompt" id="prompt" hidden><kbd id="prompt-key">E</kbd><span id="prompt-text"></span><i><u id="prompt-fill"></u></i></div>
+    <ol class="log" id="log" aria-live="polite"></ol>
+    <div class="banner" id="banner" aria-hidden="true"><div id="banner-name"></div><p id="banner-sub"></p></div>
+  </div>
+
+  <!-- ============ Always-on corner keys ============ -->
+  <div class="corner" id="corner">
+    <button class="key" id="btn-help" type="button" aria-haspopup="dialog"><span>Guide</span><kbd>?</kbd></button>
+    <button class="key" id="btn-inspector" type="button" aria-expanded="false" aria-controls="inspector"><span>Conductor’s Inspector</span><kbd>Tab</kbd></button>
+  </div>
+  <aside class="inspector" id="inspector" aria-label="Conductor’s Inspector" hidden>
+    <label for="in-speed">Train speed <output id="in-speed-out">140 km/h</output></label>
+    <input id="in-speed" type="range" min="100" max="240" step="5" value="140">
+    <fieldset><legend>Weather</legend>
+      <label class="opt"><input type="radio" name="weather" value="clear" checked><span>Clear storm</span></label>
+      <label class="opt"><input type="radio" name="weather" value="tempest"><span>Lightning tempest</span></label>
+      <label class="opt"><input type="radio" name="weather" value="ash"><span>Ember ashfall</span></label>
+    </fieldset>
+    <div class="inspector__row"><button type="button" data-spawn="drone">Spawn drones</button><button type="button" data-spawn="pod">Spawn pod</button><button type="button" data-spawn="rival">Spawn war-train</button><button type="button" data-spawn="boss">Spawn boss</button></div>
+    <div class="inspector__row"><button type="button" id="in-phase">Next boss phase</button><button type="button" id="in-strike">Call lightning</button></div>
+    <label class="opt"><input type="checkbox" id="in-mute"><span>Mute audio</span></label>
+    <p class="inspector__perf" id="perf">–</p>
+  </aside>
+
+  <!-- ============ Title ============ -->
+  <main id="title" class="screen title" hidden>
+    <div class="title__mast">
+      <h1 class="title__word"><span class="display" data-textura="iron-vein"></span><span class="sr">: Gothic Express</span></h1>
+      <div class="title__deck" aria-hidden="true"></div>
+      <p class="title__sub" aria-hidden="true">Gothic Express</p>
+    </div>
+    <div class="title__body">
+      <p class="title__lede">Five carriages, one viaduct, and a sky full of people who want them stopped. Hold the train together to the terminus.</p>
+      <div class="title__actions">
+        <button class="plate plate--fire" id="btn-start" type="button"><span>Raise steam</span></button>
+        <button class="plate" id="btn-settings" type="button"><span>Settings</span></button>
+      </div>
+      <p class="title__best" id="best"></p>
+      <p class="title__touch" id="touch-note" hidden>The Iron-Vein is driven with a keyboard and mouse. Open this page on a computer to play.</p>
+    </div>
+  </main>
+
+  <!-- ============ Pause and end ============ -->
+  <dialog id="pause" class="sheet" aria-labelledby="pause-h">
+    <h2 id="pause-h"><span class="display" data-textura="signal at danger"></span></h2>
+    <p>The line is held. Your train waits.</p>
+    <div class="sheet__actions"><button class="plate plate--fire" id="btn-resume" type="button"><span>Resume</span></button><button class="plate" id="btn-pause-settings" type="button"><span>Settings</span></button><button class="plate" id="btn-restart" type="button"><span>Restart run</span></button><button class="plate" id="btn-quit" type="button"><span>Leave the train</span></button></div>
+  </dialog>
+  <dialog id="end" class="sheet" aria-labelledby="end-h">
+    <h2 id="end-h"><span class="display" id="end-name"></span></h2>
+    <p id="end-text"></p>
+    <dl class="tally" id="tally"></dl>
+    <div class="sheet__actions"><button class="plate plate--fire" id="btn-again" type="button"><span>Run again</span></button><button class="plate" id="btn-endless" type="button" hidden><span>Keep going: endless</span></button><button class="plate" id="btn-end-quit" type="button"><span>Title</span></button></div>
+  </dialog>
+  <dialog id="settings" class="sheet" aria-labelledby="set-h">
+    <h2 id="set-h"><span class="display" data-textura="settings"></span></h2>
+    <div class="form">
+      <label for="set-sens">Mouse sensitivity <output id="set-sens-out"></output></label><input id="set-sens" type="range" min="0.3" max="2.5" step="0.05">
+      <label for="set-vol">Volume <output id="set-vol-out"></output></label><input id="set-vol" type="range" min="0" max="1" step="0.05">
+      <label for="set-mus">Music <output id="set-mus-out"></output></label><input id="set-mus" type="range" min="0" max="1" step="0.05">
+      <label for="set-shake">Camera shake <output id="set-shake-out"></output></label><input id="set-shake" type="range" min="0" max="1.5" step="0.1">
+      <label for="set-fov">Field of view <output id="set-fov-out"></output></label><input id="set-fov" type="range" min="60" max="95" step="1">
+      <label for="set-quality">Detail</label><select id="set-quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Low</option></select>
+      <label class="opt"><input type="checkbox" id="set-invert"><span>Invert vertical aim</span></label>
+      <label class="opt"><input type="checkbox" id="set-calm"><span>Calm motion: no speed blur, softer lightning and shake</span></label>
+    </div>
+    <div class="sheet__actions"><button class="plate plate--fire" id="btn-set-close" type="button"><span>Done</span></button></div>
+  </dialog>
+
+  <!-- ============ Guide ============ -->
+  <div class="invite" id="invite" role="region" aria-label="Guide invitation" hidden>
+    <p>First time aboard? A two-minute walk through the controls, with the train standing still.</p>
+    <div><button type="button" class="plate plate--small plate--fire" id="invite-yes"><span>Show me</span></button><button type="button" class="plate plate--small" id="invite-no"><span>Not now</span></button></div>
+  </div>
+  <div class="tour" id="tour" hidden>
+    <svg class="tour__veil" aria-hidden="true"><path id="tour-veil" fill-rule="evenodd"/><path id="tour-frame"/><path id="tour-chain"/></svg>
+    <div class="tour__card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-h" aria-describedby="tour-p" tabindex="-1">
+      <button class="tour__x" id="tour-x" type="button" aria-label="Close the guide">×</button>
+      <h2 id="tour-h"></h2><p id="tour-p"></p>
+      <div class="tour__bar"><u id="tour-fill"></u></div>
+      <div class="tour__foot"><span id="tour-n"></span><button type="button" id="tour-back">Back</button><button type="button" id="tour-next">Next</button></div>
+      <p class="sr" id="tour-live" aria-live="polite"></p>
+    </div>
+  </div>
+  <dialog id="help" class="drawer" aria-labelledby="help-h">
+    <button class="tour__x" id="help-x" type="button" aria-label="Close help">×</button>
+    <h2 id="help-h"><span class="display" data-textura="guide"></span></h2>
+    <div class="drawer__tours"><button type="button" class="plate plate--small plate--fire" id="help-tour"><span>Full tour</span></button><button type="button" class="plate plate--small" id="help-screen"><span>Tour this screen</span></button></div>
+    <h3>Keys</h3>
+    <dl class="keys">
+      <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Run the roofs</dd></div>
+      <div><dt><kbd>Space</kbd></dt><dd>Jump; again in the air for a magnetic dash</dd></div>
+      <div><dt><kbd>Shift</kbd></dt><dd>Zip-line to the brass anchor you are facing</dd></div>
+      <div><dt><kbd>E</kbd></dt><dd>Man or leave a turret; hold to disarm a charge or pull a coupling lever</dd></div>
+      <div><dt><kbd>Mouse</kbd></dt><dd>Aim. Left fires, right zooms, overcharges or releases the nova</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>Boiler overdrive on or off</dd></div>
+      <div><dt><kbd>B</kbd></dt><dd>Emergency brake</dd></div>
+      <div><dt><kbd>P</kbd> <kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      <div><dt><kbd>Tab</kbd></dt><dd>Conductor’s Inspector</dd></div>
+      <div><dt><kbd>?</kbd></dt><dd>This drawer</dd></div>
+    </dl>
+    <h3>How a wave works</h3>
+    <ol class="pipe"><li>Drones and gunships come from the pursuit. Anything off your pace slides past.</li><li>Pods try to clamp to the last two carriages and arm a 15-second charge.</li><li>Shoot the pod, disarm it on foot, or cut the carriage loose at the lever in front of it.</li><li>Clear the sky and the crew patches every carriage a little.</li></ol>
+    <h3>Words</h3>
+    <dl class="gloss">
+      <div><dt>Lead pip</dt><dd>The white ring. It marks where the target will be when your shot arrives, so put the crosshair there.</dd></div>
+      <div><dt>Red line</dt><dd>Past 80% pressure. Overdrive at 100% blows the safety valves: the locomotive is hurt and you slow down.</dd></div>
+      <div><dt>Slip</dt><dd>Speed up and pursuers fall behind. Brake and they overshoot into your guns.</dd></div>
+      <div><dt>Arc bank</dt><dd>Stored charge on the Tesla car. Lightning in a tempest tops it up.</dd></div>
+      <div><dt>Siege lance</dt><dd>The Dreadnought’s beam. It tracks one carriage for three seconds. Brake while it is locked.</dd></div>
+    </dl>
+  </dialog>
+
+  <noscript><p class="noscript">The Iron-Vein needs JavaScript and WebGL 2.</p></noscript>
+  <script type="module">
+    const fault = (msg) => { document.body.dataset.state = 'fault'; document.getElementById('loading').hidden = true; document.getElementById('fault').hidden = false; document.getElementById('fault-msg').textContent = msg; };
+    document.getElementById('fault-retry').addEventListener('click', () => location.reload());
+    try {
+      const { boot } = await import('./js/main.js');
+      await boot();
+    } catch (err) {
+      console.error(err);
+      const gl = document.createElement('canvas').getContext('webgl2');
+      fault(!gl ? 'This browser could not open WebGL 2. Turn on hardware acceleration, or try a current Chrome, Edge, Firefox or Safari.' : /import|fetch|load/i.test(String(err && err.message)) ? 'The Three.js library did not load. Check the connection, then try again.' : 'Something failed while raising steam. Reloading usually clears it.');
+    }
+  </script>
+</body>
+</html>

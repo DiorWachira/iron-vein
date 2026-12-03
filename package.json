@@ -1,0 +1,13 @@
+{
+  "name": "iron-vein-gothic-express",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IRON-VEIN: GOTHIC EXPRESS. A zero-build, zero-asset 3D train-defense game in Three.js r187.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server -p 5187 -c-1 .",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": { "@playwright/test": "^1.65.1" }
+}
